@@ -1,4 +1,4 @@
 ﻿# LabValvano_STM32F411
 
-Repository lưu trữ các bài thực hành Lab 1 đến Lab 10 theo chương trình Valvano, sử dụng vi điều khiển STM32F411.
+This repository contains the lab exercises from Lab 1 to Lab 10, based on the Valvano curriculum and using the STM32F411 microcontroller
 
