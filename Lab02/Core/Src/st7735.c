@@ -6,6 +6,25 @@
 
 #define DELAY 0x80
 
+#if ST7735_BITBANG
+static void ST7735_SPI_Tx(const uint8_t *buf, size_t len) {
+    while (len--) {
+        uint8_t b = *buf++;
+        for (int i = 0; i < 8; i++) {
+            HAL_GPIO_WritePin(GPIOA, GPIO_PIN_7, (b & 0x80) ? GPIO_PIN_SET : GPIO_PIN_RESET);
+            HAL_GPIO_WritePin(GPIOA, GPIO_PIN_5, GPIO_PIN_SET);
+            HAL_GPIO_WritePin(GPIOA, GPIO_PIN_5, GPIO_PIN_RESET);
+            b <<= 1;
+        }
+    }
+}
+#else
+static void ST7735_SPI_Tx(const uint8_t *buf, size_t len) {
+    HAL_SPI_Transmit(&ST7735_SPI_PORT, (uint8_t*)buf, (uint16_t)len, HAL_MAX_DELAY);
+}
+#endif
+
+
 // based on Adafruit ST7735 library for Arduino
 static const uint8_t
   init_cmds1[] = {            // Init for 7735R, part 1 (red or green tab)
@@ -84,12 +103,12 @@ static void ST7735_Reset() {
 
 static void ST7735_WriteCommand(uint8_t cmd) {
     HAL_GPIO_WritePin(ST7735_DC_GPIO_Port, ST7735_DC_Pin, GPIO_PIN_RESET);
-    HAL_SPI_Transmit(&ST7735_SPI_PORT, &cmd, sizeof(cmd), HAL_MAX_DELAY);
+    ST7735_SPI_Tx(&cmd, sizeof(cmd));
 }
 
 static void ST7735_WriteData(uint8_t* buff, size_t buff_size) {
     HAL_GPIO_WritePin(ST7735_DC_GPIO_Port, ST7735_DC_Pin, GPIO_PIN_SET);
-    HAL_SPI_Transmit(&ST7735_SPI_PORT, buff, buff_size, HAL_MAX_DELAY);
+    ST7735_SPI_Tx(buff, buff_size);
 }
 
 static void ST7735_ExecuteCommandList(const uint8_t *addr) {
@@ -233,7 +252,7 @@ void ST7735_FillRectangle(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16
     HAL_GPIO_WritePin(ST7735_DC_GPIO_Port, ST7735_DC_Pin, GPIO_PIN_SET);
     for(y = h; y > 0; y--) {
         for(x = w; x > 0; x--) {
-            HAL_SPI_Transmit(&ST7735_SPI_PORT, data, sizeof(data), HAL_MAX_DELAY);
+            ST7735_SPI_Tx(data, sizeof(data));
         }
     }
 
@@ -257,7 +276,7 @@ void ST7735_FillRectangleFast(uint16_t x, uint16_t y, uint16_t w, uint16_t h, ui
 
     HAL_GPIO_WritePin(ST7735_DC_GPIO_Port, ST7735_DC_Pin, GPIO_PIN_SET);
     for(y = h; y > 0; y--)
-        HAL_SPI_Transmit(&ST7735_SPI_PORT, line, w * sizeof(pixel), HAL_MAX_DELAY);
+        ST7735_SPI_Tx(line, w * sizeof(pixel));
 
     ST7735_Unselect();
 }

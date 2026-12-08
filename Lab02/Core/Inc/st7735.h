@@ -14,6 +14,9 @@
 #define ST7735_MADCTL_BGR 0x08
 #define ST7735_MADCTL_MH  0x04
 
+/*** Diagnostic: 0 = SPI1 hardware, 1 = bit-bang on PA5(SCK)/PA7(MOSI) ***/
+#define ST7735_BITBANG 1
+
 /*** Redefine if necessary ***/
 #define ST7735_SPI_PORT hspi1
 extern SPI_HandleTypeDef ST7735_SPI_PORT;
