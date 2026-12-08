@@ -45,28 +45,10 @@ static const uint8_t
     ST7735_COLMOD , 1      ,  // 15: set color mode, 1 arg, no delay:
       0x05 },                 //     16-bit color
 
-#if (defined(ST7735_IS_128X128) || defined(ST7735_IS_160X128))
-  init_cmds2[] = {            // Init for 7735R, part 2 (1.44" display)
-    2,                        //  2 commands in list:
-    ST7735_CASET  , 4      ,  //  1: Column addr set, 4 args, no delay:
-      0x00, 0x00,             //     XSTART = 0
-      0x00, 0x7F,             //     XEND = 127
-    ST7735_RASET  , 4      ,  //  2: Row addr set, 4 args, no delay:
-      0x00, 0x00,             //     XSTART = 0
-      0x00, 0x7F },           //     XEND = 127
-#endif // ST7735_IS_128X128
-
-#ifdef ST7735_IS_160X80
-  init_cmds2[] = {            // Init for 7735S, part 2 (160x80 display)
-    3,                        //  3 commands in list:
-    ST7735_CASET  , 4      ,  //  1: Column addr set, 4 args, no delay:
-      0x00, 0x00,             //     XSTART = 0
-      0x00, 0x4F,             //     XEND = 79
-    ST7735_RASET  , 4      ,  //  2: Row addr set, 4 args, no delay:
-      0x00, 0x00,             //     XSTART = 0
-      0x00, 0x9F ,            //     XEND = 159
-    ST7735_INVON, 0 },        //  3: Invert colors
-#endif
+  init_cmds2[] = {
+    2,
+    ST7735_CASET, 4, 0, ST7735_XSTART, 0, ST7735_XSTART + ST7735_WIDTH - 1,
+    ST7735_RASET, 4, 0, ST7735_YSTART, 0, ST7735_YSTART + ST7735_HEIGHT - 1 },
 
   init_cmds3[] = {            // Init for 7735R, part 3 (red or green tab)
     4,                        //  4 commands in list:
@@ -95,8 +77,9 @@ void ST7735_Unselect() {
 
 static void ST7735_Reset() {
     HAL_GPIO_WritePin(ST7735_RES_GPIO_Port, ST7735_RES_Pin, GPIO_PIN_RESET);
-    HAL_Delay(5);
+    HAL_Delay(20);
     HAL_GPIO_WritePin(ST7735_RES_GPIO_Port, ST7735_RES_Pin, GPIO_PIN_SET);
+    HAL_Delay(120);
 }
 
 static void ST7735_WriteCommand(uint8_t cmd) {
@@ -166,7 +149,7 @@ void ST7735_DrawPixel(uint16_t x, uint16_t y, uint16_t color) {
 
     ST7735_Select();
 
-    ST7735_SetAddressWindow(x, y, x+1, y+1);
+    ST7735_SetAddressWindow(x, y, x, y);
     uint8_t data[] = { color >> 8, color & 0xFF };
     ST7735_WriteData(data, sizeof(data));
 
@@ -175,6 +158,7 @@ void ST7735_DrawPixel(uint16_t x, uint16_t y, uint16_t color) {
 
 static void ST7735_WriteChar(uint16_t x, uint16_t y, char ch, FontDef font, uint16_t color, uint16_t bgcolor) {
     uint32_t i, b, j;
+    if ((unsigned char)ch < 32 || (unsigned char)ch > 126) ch = '?';
 
     ST7735_SetAddressWindow(x, y, x+font.width-1, y+font.height-1);
 
@@ -213,10 +197,10 @@ void ST7735_WriteString(uint16_t x, uint16_t y, const char* str, FontDef font, u
     ST7735_Select();
 
     while(*str) {
-        if(x + font.width >= ST7735_WIDTH) {
+        if(x + font.width > ST7735_WIDTH) {
             x = 0;
             y += font.height;
-            if(y + font.height >= ST7735_HEIGHT) {
+            if(y + font.height > ST7735_HEIGHT) {
                 break;
             }
 
@@ -227,6 +211,7 @@ void ST7735_WriteString(uint16_t x, uint16_t y, const char* str, FontDef font, u
             }
         }
 
+        if (y + font.height > ST7735_HEIGHT) break;
         ST7735_WriteChar(x, y, *str, font, color, bgcolor);
         x += font.width;
         str++;
@@ -237,7 +222,7 @@ void ST7735_WriteString(uint16_t x, uint16_t y, const char* str, FontDef font, u
 
 void ST7735_FillRectangle(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color) {
     // clipping
-    if((x >= ST7735_WIDTH) || (y >= ST7735_HEIGHT)) return;
+    if(!w || !h || (x >= ST7735_WIDTH) || (y >= ST7735_HEIGHT)) return;
     if((x + w - 1) >= ST7735_WIDTH) w = ST7735_WIDTH - x;
     if((y + h - 1) >= ST7735_HEIGHT) h = ST7735_HEIGHT - y;
 
@@ -257,7 +242,7 @@ void ST7735_FillRectangle(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16
 
 void ST7735_FillRectangleFast(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color) {
     // clipping
-    if((x >= ST7735_WIDTH) || (y >= ST7735_HEIGHT)) return;
+    if(!w || !h || (x >= ST7735_WIDTH) || (y >= ST7735_HEIGHT)) return;
     if((x + w - 1) >= ST7735_WIDTH) w = ST7735_WIDTH - x;
     if((y + h - 1) >= ST7735_HEIGHT) h = ST7735_HEIGHT - y;
 
@@ -266,7 +251,7 @@ void ST7735_FillRectangleFast(uint16_t x, uint16_t y, uint16_t w, uint16_t h, ui
 
     // Prepare whole line in a single buffer
     uint8_t pixel[] = { color >> 8, color & 0xFF };
-    uint8_t *line = malloc(w * sizeof(pixel));
+    uint8_t line[ST7735_WIDTH * 2];
     for(x = 0; x < w; ++x)
     	memcpy(line + x * sizeof(pixel), pixel, sizeof(pixel));
 
@@ -274,7 +259,6 @@ void ST7735_FillRectangleFast(uint16_t x, uint16_t y, uint16_t w, uint16_t h, ui
     for(y = h; y > 0; y--)
         HAL_SPI_Transmit(&ST7735_SPI_PORT, line, w * sizeof(pixel), HAL_MAX_DELAY);
 
-    free(line);
     ST7735_Unselect();
 }
 
@@ -287,7 +271,7 @@ void ST7735_FillScreenFast(uint16_t color) {
 }
 
 void ST7735_DrawImage(uint16_t x, uint16_t y, uint16_t w, uint16_t h, const uint16_t* data) {
-    if((x >= ST7735_WIDTH) || (y >= ST7735_HEIGHT)) return;
+    if(!w || !h || (x >= ST7735_WIDTH) || (y >= ST7735_HEIGHT)) return;
     if((x + w - 1) >= ST7735_WIDTH) return;
     if((y + h - 1) >= ST7735_HEIGHT) return;
 
@@ -307,6 +291,7 @@ void ST7735_SetGamma(GammaDef gamma)
 {
 	ST7735_Select();
 	ST7735_WriteCommand(ST7735_GAMSET);
-	ST7735_WriteData((uint8_t *) &gamma, sizeof(gamma));
+	uint8_t value = (uint8_t)gamma;
+	ST7735_WriteData(&value, 1);
 	ST7735_Unselect();
 }

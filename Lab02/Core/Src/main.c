@@ -95,7 +95,7 @@ const char* Hello[4] = {
 void SayHello(uint32_t language) {
     if (language > 3) return;
     ST7735_WriteString(10, 10 + (language * 15),
-    		(char*)Hello[language], Font_5x7,
+    		Hello[language], Font_5x7,
 			ST7735_YELLOW, ST7735_BLACK);
 }
 
@@ -132,7 +132,7 @@ int main(void)
   MX_SPI1_Init();
   /* USER CODE BEGIN 2 */
   ST7735_Init();
-  ST7735_FillScreen(ST7735_BLACK);// Xóa màn hình nền đen
+  ST7735_FillScreenFast(ST7735_BLACK);// Xóa màn hình nền đen
 
 
   // Gọi lần lượt để hiển thị lên màn hình
